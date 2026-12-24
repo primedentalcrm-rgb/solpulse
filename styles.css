@@ -177,6 +177,27 @@ code {
   color: var(--accent);
   border-bottom-color: var(--accent);
 }
+.tab-link {
+  margin-left: auto;
+  text-decoration: none;
+  color: var(--cyan);
+}
+.ver-pill {
+  font-size: 0.72rem;
+  vertical-align: middle;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid rgba(20, 241, 149, 0.35);
+  margin-left: 6px;
+}
+.sim-textarea {
+  width: 100%;
+  resize: vertical;
+  margin-top: 8px;
+  font-size: 0.78rem;
+}
 
 .container {
   max-width: 1320px;

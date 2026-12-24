@@ -14,8 +14,8 @@
     <div class="brand">
       <span class="pulse-dot" id="liveDot"></span>
       <div>
-        <h1>SolPulse</h1>
-        <p class="subtitle">Solana v1 Compute/Cost Profiler · RPC Bench · Security Guard</p>
+        <h1>SolPulse <span class="ver-pill mono">v2.0</span></h1>
+        <p class="subtitle">Solana v1 Compute/Cost Profiler · DEX Route Bench · RPC Lab · Security Guard</p>
       </div>
     </div>
 
@@ -42,9 +42,11 @@
 
   <nav class="tabs" role="tablist">
     <button class="tab active" data-tab="radar" role="tab">Network &amp; Fee Radar</button>
-    <button class="tab" data-tab="tx" role="tab">Tx v1 Compute Profiler</button>
+    <button class="tab" data-tab="tx" role="tab">Tx v1 Profiler &amp; Simulator</button>
+    <button class="tab" data-tab="dex" role="tab">DEX Route Lab (Jup vs Ray)</button>
     <button class="tab" data-tab="bench" role="tab">RPC Latency &amp; Drift Lab</button>
     <button class="tab" data-tab="guard" role="tab">Mint &amp; Wallet Guard</button>
+    <a class="tab tab-link" href="./pitch.html" target="_blank" rel="noopener">Pitch Deck ↗</a>
   </nav>
 
   <main class="container">
@@ -197,6 +199,96 @@
             <span class="badge mono" id="txLogCount">0 lines</span>
           </div>
           <pre class="log-box mono" id="txLogs"></pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Pre-Flight Transaction Simulator (<code>simulateTransaction</code>)</h3>
+          <div class="actions-inline">
+            <button id="simFromCurrentTxBtn" class="btn btn-secondary btn-sm">Load &amp; Re-Simulate Current Tx</button>
+            <button id="runSimBtn" class="btn btn-primary btn-sm">Simulate Base64</button>
+          </div>
+        </div>
+        <p class="muted small">Dry-run any serialized base64 Solana transaction (<code>sigVerify: false, replaceRecentBlockhash: true</code>) to inspect predicted Compute Units and runtime errors before broadcasting.</p>
+        <textarea id="simBase64Input" class="input mono sim-textarea" rows="3" placeholder="Paste base64 serialized transaction or click 'Load & Re-Simulate Current Tx'..."></textarea>
+        <div id="simOutput" class="result-stack hidden"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DEX ROUTE LAB (JUPITER VS RAYDIUM) -->
+    <section class="panel" id="tab-dex">
+      <div class="panel-head">
+        <div>
+          <h2>Solana DEX Route &amp; All-In Execution Cost Bench</h2>
+          <p class="muted">Live head-to-head quotes from <code>Jupiter Swap API v1</code> vs <code>Raydium Trade API v1</code> + <code>Jupiter Price v3</code> + calibrated priority fee cost.</p>
+        </div>
+        <button id="runDexBenchBtn" class="btn btn-primary">Compare Live Routes</button>
+      </div>
+
+      <div class="card search-bar">
+        <select id="dexPairSelect" class="input select-rpc">
+          <option value="SOL-USDC" selected>SOL → USDC</option>
+          <option value="USDC-SOL">USDC → SOL</option>
+          <option value="SOL-JUP">SOL → JUP</option>
+          <option value="SOL-BONK">SOL → BONK</option>
+        </select>
+        <input id="dexAmtInput" class="input mono" type="number" step="any" min="0.01" value="10" style="max-width: 170px;" />
+        <div class="preset-row" style="margin:0;">
+          <button class="chip" data-dex-amt="1">1</button>
+          <button class="chip" data-dex-amt="10">10</button>
+          <button class="chip" data-dex-amt="100">100</button>
+          <button class="chip" data-dex-amt="500">500</button>
+        </div>
+      </div>
+
+      <div id="dexStatus" class="status-line hidden"></div>
+
+      <div id="dexOutput" class="hidden">
+        <div class="grid-4">
+          <div class="card metric">
+            <span class="metric-label">Best Quote Winner</span>
+            <span class="metric-val mono accent" id="dexWinner">--</span>
+            <span class="metric-sub mono" id="dexSolPrice">--</span>
+          </div>
+          <div class="card metric">
+            <span class="metric-label">Spread Advantage</span>
+            <span class="metric-val mono cyan" id="dexSpreadBps">--</span>
+            <span class="metric-sub mono" id="dexSpreadUsd">--</span>
+          </div>
+          <div class="card metric">
+            <span class="metric-label">Est. On-Chain Tx Fee</span>
+            <span class="metric-val mono warn" id="dexTxFeeUsd">--</span>
+            <span class="metric-sub mono" id="dexTxFeeLam">--</span>
+          </div>
+          <div class="card metric">
+            <span class="metric-label">Quote Latency (Jup / Ray)</span>
+            <span class="metric-val mono" id="dexLatency">--</span>
+            <span class="metric-sub">live REST quote RTT</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <h3>Jupiter Aggregator v1</h3>
+              <span class="badge badge-ok mono" id="jupBadge">--</span>
+            </div>
+            <div id="jupDetails" class="result-stack"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Raydium Trade API v1</h3>
+              <span class="badge mono" id="rayBadge">--</span>
+            </div>
+            <div id="rayDetails" class="result-stack"></div>
+          </div>
+        </div>
+
+        <div class="cli-hint">
+          <span class="tag">CLI</span>
+          <code class="mono" id="dexCliCmd">node cli/solpulse.mjs route 10 --pair SOL-USDC</code>
         </div>
       </div>
     </section>

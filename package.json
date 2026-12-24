@@ -1,7 +1,7 @@
 {
   "name": "solpulse",
-  "version": "1.0.0",
-  "description": "Solana v1 Transaction Compute/Cost Profiler, Multi-RPC Latency & Slot-Drift Benchmark, Priority Fee Radar, and Wallet/Mint Security Auditor (Web + zero-dep CLI).",
+  "version": "2.0.0",
+  "description": "Solana v1 Transaction Compute/Cost Profiler, Pre-Flight Simulator, Multi-RPC Latency & Slot-Drift Benchmark, Jupiter vs Raydium DEX Route Lab, and Token-2022 / Wallet Security Auditor (Web + zero-dep CLI).",
   "type": "module",
   "bin": {
     "solpulse": "./cli/solpulse.mjs"
@@ -10,8 +10,10 @@
     "bench": "node cli/solpulse.mjs bench",
     "fees": "node cli/solpulse.mjs fees",
     "tx": "node cli/solpulse.mjs tx",
+    "route": "node cli/solpulse.mjs route",
     "audit": "node cli/solpulse.mjs audit",
     "mint": "node cli/solpulse.mjs mint",
+    "test": "node --test test/rpc.test.mjs",
     "serve": "npx --yes serve -l 4173 ."
   },
   "keywords": [

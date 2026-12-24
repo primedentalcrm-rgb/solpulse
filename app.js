@@ -7,6 +7,9 @@ import {
   tx_profile,
   wallet_audit,
   mint_inspect,
+  dex_route_compare,
+  tx_fetch_base64,
+  tx_simulate,
   shortAddr,
 } from './rpc.js';
 
@@ -15,6 +18,9 @@ const state = {
   benchTargets: [...DEFAULT_RPCS],
   lastBenchResults: [],
   lastFeeSnippet: '',
+  lastFastPriorityFee: 10_000,
+  lastTxSig: '',
+  lastTxActualCu: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -155,6 +161,7 @@ async function refreshRadar() {
   renderTpsChart(data.samples);
 
   const recFee = Math.max(data.feeTiers.fast || 10_000, 1_000);
+  state.lastFastPriorityFee = recFee;
   const snippet = `import { ComputeBudgetProgram } from "@solana/web3.js";
 
 // Calibrated live via SolPulse (${data.feeTiers.sampleCount} recent slots)
@@ -193,6 +200,8 @@ async function inspectTx(sig) {
 
   statusEl.classList.add('hidden');
   $('txOutput').classList.remove('hidden');
+  state.lastTxSig = p.signature;
+  state.lastTxActualCu = p.cuConsumed;
 
   $('txVerStatus').innerHTML = `v${escapeHtml(p.version)} · <span class="${p.success ? 'accent' : 'danger'}">${p.success ? 'OK' : 'ERR'}</span>`;
   $('txSlotMeta').textContent = `Slot ${p.slot.toLocaleString('en-US')} · ${p.latencyMs}ms`;
@@ -268,6 +277,131 @@ $('fetchLiveTxBtn').addEventListener('click', async () => {
   }
   $('txSigInput').value = latest.signature;
   await inspectTx(latest.signature);
+});
+
+// --- Module 2b: Pre-Flight Transaction Simulator ---
+async function runSimulation(b64, actualCu = null) {
+  const out = $('simOutput');
+  out.classList.remove('hidden');
+  out.innerHTML = '<div class="muted mono small">Running simulateTransaction(sigVerify: false, replaceRecentBlockhash: true)...</div>';
+  const sim = await tx_simulate(state.rpcUrl, b64);
+  if (!sim.ok) {
+    out.innerHTML = `<div class="risk-row"><span class="badge badge-high">ERR</span><span>${escapeHtml(sim.error)}</span></div>`;
+    return;
+  }
+  const deltaHtml =
+    actualCu != null
+      ? `<div class="kv-box"><span class="k">Actual On-Chain CU</span><span class="v mono cyan">${actualCu.toLocaleString('en-US')}</span></div>`
+      : '';
+  const statusCls = sim.err ? 'badge-warn' : 'badge-ok';
+  const statusLabel = sim.err ? 'SIM ERR (STATE CHANGED)' : 'SIM OK';
+  out.innerHTML = `
+    <div class="kv-grid" style="margin-top:10px;">
+      <div class="kv-box"><span class="k">Simulation Result</span><span class="v"><span class="badge ${statusCls}">${statusLabel}</span> <span class="mono small muted">${sim.latencyMs}ms</span></span></div>
+      <div class="kv-box"><span class="k">Predicted Compute Units</span><span class="v mono accent">${sim.unitsConsumed.toLocaleString('en-US')} CU</span></div>
+      ${deltaHtml}
+      <div class="kv-box"><span class="k">Simulated Slot</span><span class="v mono">${sim.slot ? sim.slot.toLocaleString('en-US') : '--'}</span></div>
+    </div>
+    ${sim.err ? `<div class="risk-row"><span class="badge badge-warn">ERR DETAIL</span><span class="mono small">${escapeHtml(JSON.stringify(sim.err))}</span></div>` : ''}
+    <pre class="log-box mono" style="max-height:170px;">${escapeHtml(sim.logs.join('\n') || 'No simulation logs returned')}</pre>`;
+}
+
+$('runSimBtn').addEventListener('click', () => {
+  const b64 = $('simBase64Input').value.trim();
+  if (b64) runSimulation(b64, null);
+});
+
+$('simFromCurrentTxBtn').addEventListener('click', async () => {
+  $('simFromCurrentTxBtn').disabled = true;
+  $('simFromCurrentTxBtn').textContent = 'Fetching raw tx...';
+  let sig = $('txSigInput').value.trim() || state.lastTxSig;
+  if (!sig) {
+    const latest = await latest_tx_sig(state.rpcUrl);
+    if (latest.ok) {
+      sig = latest.signature;
+      $('txSigInput').value = sig;
+    }
+  }
+  if (!sig) {
+    $('simFromCurrentTxBtn').disabled = false;
+    $('simFromCurrentTxBtn').textContent = 'Load & Re-Simulate Current Tx';
+    return;
+  }
+  const raw = await tx_fetch_base64(state.rpcUrl, sig);
+  $('simFromCurrentTxBtn').disabled = false;
+  $('simFromCurrentTxBtn').textContent = 'Load & Re-Simulate Current Tx';
+  if (!raw.ok) {
+    $('simOutput').classList.remove('hidden');
+    $('simOutput').innerHTML = `<div class="risk-row"><span class="badge badge-high">ERR</span><span>${escapeHtml(raw.error)}</span></div>`;
+    return;
+  }
+  $('simBase64Input').value = raw.base64;
+  await runSimulation(raw.base64, raw.actualCu);
+});
+
+// --- Module 3: DEX Route Lab (Jupiter v1 vs Raydium v1) ---
+async function runDexBench() {
+  const pair = $('dexPairSelect').value;
+  const amt = Number($('dexAmtInput').value || 10);
+  $('runDexBenchBtn').disabled = true;
+  $('runDexBenchBtn').textContent = 'Quoting...';
+  $('dexStatus').classList.remove('hidden');
+  $('dexStatus').className = 'status-line mono';
+  $('dexStatus').textContent = `Fetching live quotes for ${amt} ${pair} from Jupiter v1, Raydium v1 & Jupiter Price v3...`;
+
+  const res = await dex_route_compare(pair, amt, state.lastFastPriorityFee);
+  $('runDexBenchBtn').disabled = false;
+  $('runDexBenchBtn').textContent = 'Compare Live Routes';
+
+  if (!res.ok) {
+    $('dexStatus').className = 'status-line mono danger';
+    $('dexStatus').textContent = 'Could not fetch quotes from either DEX API.';
+    return;
+  }
+
+  $('dexStatus').classList.add('hidden');
+  $('dexOutput').classList.remove('hidden');
+
+  $('dexWinner').textContent = res.winner;
+  $('dexSolPrice').textContent = res.solUsd ? `Live SOL: $${res.solUsd.toFixed(2)}` : '';
+  $('dexSpreadBps').textContent = res.bpsDiff != null ? `${Math.abs(res.bpsDiff)} bps` : '--';
+  $('dexSpreadUsd').textContent =
+    res.deltaUsd != null ? `saves ~$${res.deltaUsd.toFixed(4)} (${res.deltaOut.toFixed(4)} ${res.pair.outSymbol})` : `${res.deltaOut.toFixed(4)} ${res.pair.outSymbol}`;
+  $('dexTxFeeUsd').textContent = res.networkFee.feeUsd != null ? `$${res.networkFee.feeUsd.toFixed(5)}` : `${res.networkFee.feeLamports} lam`;
+  $('dexTxFeeLam').textContent = `${res.networkFee.feeLamports.toLocaleString('en-US')} lam @ ${res.networkFee.priorityMicroLamports.toLocaleString('en-US')} uLam/CU`;
+  $('dexLatency').textContent = `${res.jupiter.latencyMs}ms / ${res.raydium.latencyMs}ms`;
+
+  $('jupBadge').textContent = res.jupiter.ok ? `${res.jupiter.latencyMs}ms` : 'ERR';
+  $('jupDetails').innerHTML = res.jupiter.ok
+    ? `<div class="kv-grid">
+        <div class="kv-box"><span class="k">Quoted Output</span><span class="v mono accent">${res.jupiter.outUi.toLocaleString('en-US', { maximumFractionDigits: 6 })} ${res.pair.outSymbol}</span></div>
+        <div class="kv-box"><span class="k">Price Impact</span><span class="v mono">${(res.jupiter.priceImpactPct * 100).toFixed(4)}%</span></div>
+        <div class="kv-box"><span class="k">Route AMMs</span><span class="v mono small">${escapeHtml(res.jupiter.hops.join(' -> ') || 'Direct')}</span></div>
+        <div class="kv-box"><span class="k">Context Slot</span><span class="v mono">${res.jupiter.slot ? res.jupiter.slot.toLocaleString('en-US') : '--'}</span></div>
+      </div>`
+    : `<div class="risk-row"><span class="badge badge-high">ERR</span><span>${escapeHtml(res.jupiter.error)}</span></div>`;
+
+  $('rayBadge').textContent = res.raydium.ok ? `${res.raydium.latencyMs}ms` : 'ERR';
+  $('rayBadge').className = `badge mono ${res.raydium.ok ? 'badge-ok' : 'badge-high'}`;
+  $('rayDetails').innerHTML = res.raydium.ok
+    ? `<div class="kv-grid">
+        <div class="kv-box"><span class="k">Quoted Output</span><span class="v mono cyan">${res.raydium.outUi.toLocaleString('en-US', { maximumFractionDigits: 6 })} ${res.pair.outSymbol}</span></div>
+        <div class="kv-box"><span class="k">Price Impact</span><span class="v mono">${Number(res.raydium.priceImpactPct).toFixed(4)}%</span></div>
+        <div class="kv-box"><span class="k">Route Hops</span><span class="v mono">${res.raydium.hopCount} hop(s) · ${escapeHtml(res.raydium.swapType || 'BaseIn')}</span></div>
+        <div class="kv-box"><span class="k">Net vs Jupiter</span><span class="v mono">${res.bpsDiff != null ? `${res.bpsDiff >= 0 ? '-' : '+'}${Math.abs(res.bpsDiff)} bps` : '--'}</span></div>
+      </div>`
+    : `<div class="risk-row"><span class="badge badge-high">ERR</span><span>${escapeHtml(res.raydium.error)}</span></div>`;
+
+  $('dexCliCmd').textContent = `node cli/solpulse.mjs route ${amt} --pair ${pair}`;
+}
+
+$('runDexBenchBtn').addEventListener('click', runDexBench);
+$('dexPairSelect').addEventListener('change', runDexBench);
+document.querySelectorAll('[data-dex-amt]').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    $('dexAmtInput').value = chip.dataset.dexAmt;
+    runDexBench();
+  });
 });
 
 // --- Module 3: RPC Latency & Drift Lab ---
@@ -462,8 +596,8 @@ $('switchDevnetBtn').addEventListener('click', () => {
 // --- Boot ---
 async function boot() {
   await refreshRadar();
-  // Pre-load PYUSD Token-2022 scan so Guard tab has instant live telemetry
   scanMint($('mintInput').value.trim());
+  runDexBench();
 }
 
 boot();

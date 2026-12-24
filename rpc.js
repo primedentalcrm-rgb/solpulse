@@ -427,3 +427,175 @@ export function shortAddr(s, n = 5) {
   if (!s || s.length <= n * 2 + 3) return s || '';
   return `${s.slice(0, n)}...${s.slice(-n)}`;
 }
+
+export const SWAP_PAIRS = {
+  'SOL-USDC': {
+    label: 'SOL -> USDC',
+    inSymbol: 'SOL',
+    outSymbol: 'USDC',
+    inMint: 'So11111111111111111111111111111111111111112',
+    outMint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+    inDecimals: 9,
+    outDecimals: 6,
+  },
+  'USDC-SOL': {
+    label: 'USDC -> SOL',
+    inSymbol: 'USDC',
+    outSymbol: 'SOL',
+    inMint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+    outMint: 'So11111111111111111111111111111111111111112',
+    inDecimals: 6,
+    outDecimals: 9,
+  },
+  'SOL-JUP': {
+    label: 'SOL -> JUP',
+    inSymbol: 'SOL',
+    outSymbol: 'JUP',
+    inMint: 'So11111111111111111111111111111111111111112',
+    outMint: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN',
+    inDecimals: 9,
+    outDecimals: 6,
+  },
+  'SOL-BONK': {
+    label: 'SOL -> BONK',
+    inSymbol: 'SOL',
+    outSymbol: 'BONK',
+    inMint: 'So11111111111111111111111111111111111111112',
+    outMint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
+    inDecimals: 9,
+    outDecimals: 5,
+  },
+};
+
+export function spread_bps(a, b) {
+  if (!a || !b) return 0;
+  const base = Math.min(a, b);
+  if (base <= 0) return 0;
+  return +(((a - b) / base) * 10_000).toFixed(2);
+}
+
+async function fetch_json_timed(url, timeoutMs = 8500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const t0 = performance.now();
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    const latencyMs = +(performance.now() - t0).toFixed(1);
+    const data = await res.json();
+    if (!res.ok) return { ok: false, latencyMs, error: `HTTP ${res.status}` };
+    return { ok: true, latencyMs, data };
+  } catch (err) {
+    return { ok: false, latencyMs: +(performance.now() - t0).toFixed(1), error: err?.message || String(err) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function dex_route_compare(pairKey = 'SOL-USDC', amountUi = 10, priorityMicroLamports = 10_000) {
+  const pair = SWAP_PAIRS[pairKey] || SWAP_PAIRS['SOL-USDC'];
+  const rawAmt = Math.max(1, Math.round(Number(amountUi) * 10 ** pair.inDecimals));
+  const jupUrl = `https://lite-api.jup.ag/swap/v1/quote?inputMint=${pair.inMint}&outputMint=${pair.outMint}&amount=${rawAmt}&slippageBps=50`;
+  const rayUrl = `https://transaction-v1.raydium.io/compute/swap-base-in?inputMint=${pair.inMint}&outputMint=${pair.outMint}&amount=${rawAmt}&slippageBps=50&txVersion=V0`;
+  const priceUrl = `https://lite-api.jup.ag/price/v3?ids=So11111111111111111111111111111111111111112,${pair.inMint},${pair.outMint}`;
+
+  const [jupRes, rayRes, priceRes] = await Promise.all([
+    fetch_json_timed(jupUrl),
+    fetch_json_timed(rayUrl),
+    fetch_json_timed(priceUrl),
+  ]);
+
+  const prices = priceRes.ok ? priceRes.data : {};
+  const solUsd = Number(prices?.['So11111111111111111111111111111111111111112']?.usdPrice || 0);
+  const outUsd = Number(prices?.[pair.outMint]?.usdPrice || (pair.outSymbol === 'USDC' ? 1 : 0));
+
+  const jupOut = jupRes.ok && jupRes.data?.outAmount ? Number(jupRes.data.outAmount) / 10 ** pair.outDecimals : null;
+  const jupHops = jupRes.ok && Array.isArray(jupRes.data?.routePlan)
+    ? jupRes.data.routePlan.map((r) => r.swapInfo?.label || 'AMM').filter(Boolean)
+    : [];
+
+  const rayData = rayRes.ok && rayRes.data?.success !== false ? rayRes.data?.data : null;
+  const rayOut = rayData?.outputAmount ? Number(rayData.outputAmount) / 10 ** pair.outDecimals : null;
+  const rayHops = Array.isArray(rayData?.routePlan) ? rayData.routePlan.length : 0;
+
+  const bpsDiff = jupOut && rayOut ? spread_bps(jupOut, rayOut) : null;
+  const winner = jupOut && rayOut ? (jupOut >= rayOut ? 'Jupiter v1' : 'Raydium v1') : (jupOut ? 'Jupiter v1' : (rayOut ? 'Raydium v1' : 'None'));
+  const deltaOut = jupOut && rayOut ? Math.abs(jupOut - rayOut) : 0;
+  const deltaUsd = outUsd ? +(deltaOut * outUsd).toFixed(4) : null;
+
+  // Network fee estimate for a 200k CU swap with calibrated P75 priority fee
+  const estCu = 200_000;
+  const feeLamports = 5000 + Math.round((estCu * priorityMicroLamports) / 1_000_000);
+  const feeSol = feeLamports / LAMPORTS_PER_SOL;
+  const feeUsd = solUsd ? +(feeSol * solUsd).toFixed(5) : null;
+
+  return {
+    ok: !!(jupOut || rayOut),
+    pair,
+    amountUi: Number(amountUi),
+    solUsd,
+    outUsd,
+    jupiter: {
+      ok: !!jupOut,
+      outUi: jupOut,
+      priceImpactPct: jupRes.ok ? Number(jupRes.data?.priceImpactPct || 0) : null,
+      hops: jupHops,
+      slot: jupRes.ok ? jupRes.data?.contextSlot : null,
+      latencyMs: jupRes.latencyMs,
+      error: jupRes.ok ? null : jupRes.error,
+    },
+    raydium: {
+      ok: !!rayOut,
+      outUi: rayOut,
+      priceImpactPct: rayData ? Number(rayData.priceImpactPct || 0) : null,
+      hopCount: rayHops,
+      swapType: rayData?.swapType || null,
+      latencyMs: rayRes.latencyMs,
+      error: rayOut ? null : (rayRes.error || rayRes.data?.msg || 'No route'),
+    },
+    winner,
+    bpsDiff,
+    deltaOut,
+    deltaUsd,
+    networkFee: { estCu, priorityMicroLamports, feeLamports, feeSol, feeUsd },
+  };
+}
+
+export async function tx_fetch_base64(url, signature) {
+  const res = await rpc_call(url, 'getTransaction', [
+    signature.trim(),
+    { encoding: 'base64', maxSupportedTransactionVersion: 1, commitment: 'confirmed' },
+  ]);
+  if (!res.ok) return { ok: false, error: res.error };
+  const b64 = res.result?.transaction?.[0];
+  if (!b64) return { ok: false, error: 'Base64 transaction payload unavailable' };
+  return {
+    ok: true,
+    base64: b64,
+    actualCu: res.result?.meta?.computeUnitsConsumed ?? null,
+    actualCostUnits: res.result?.meta?.costUnits ?? null,
+    slot: res.result?.slot,
+  };
+}
+
+export async function tx_simulate(url, base64Tx) {
+  const res = await rpc_call(url, 'simulateTransaction', [
+    base64Tx.trim(),
+    {
+      encoding: 'base64',
+      sigVerify: false,
+      replaceRecentBlockhash: true,
+      commitment: 'processed',
+    },
+  ]);
+  if (!res.ok) return { ok: false, error: res.error };
+  const val = res.result?.value || {};
+  return {
+    ok: true,
+    latencyMs: res.latencyMs,
+    slot: res.result?.context?.slot ?? null,
+    err: val.err ?? null,
+    unitsConsumed: val.unitsConsumed ?? 0,
+    logs: (val.logs || []).slice(0, 60),
+    totalLogs: (val.logs || []).length,
+  };
+}

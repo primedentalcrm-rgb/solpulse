@@ -1,6 +1,7 @@
-# SolPulse — Solana v1 Tx Profiler, RPC Latency Lab & Security Guard
+# SolPulse v2.0 — Solana v1 Tx Profiler, DEX Route Lab, RPC Bench & Security Guard
 
-**Live Workbench:** https://primedentalcrm-rgb.github.io/solpulse/
+**Live Workbench:** https://primedentalcrm-rgb.github.io/solpulse/  
+**Interactive Pitch Deck:** https://primedentalcrm-rgb.github.io/solpulse/pitch.html
 
 ![SolPulse Live Mainnet Dashboard](./assets/preview_radar.png)
 
@@ -11,20 +12,24 @@ No backend proxy, no API keys required out of the box, no wallet private keys to
 ## Core Modules
 
 1. **Mainnet TPS & Priority Fee Radar**
-   - Polls live `getRecentPerformanceSamples` and `getRecentPrioritizationFees`.
+   - Polls live `getRecentPerformanceSamples` and hot-account `getRecentPrioritizationFees` (`Jupiter v6` + `USDC`).
    - Plots 20-window throughput history and computes `Economy (P25)`, `Standard (P50)`, `Fast (P75)`, and `Turbo (P95)` microLamports/CU tiers.
    - Outputs copy-ready `ComputeBudgetProgram.setComputeUnitPrice` TypeScript snippets.
 
-2. **Transaction v1 Compute & Cost Profiler**
-   - Uses `maxSupportedTransactionVersion: 1` (solving the `-32015 Transaction version (1) is not supported` failure seen in legacy `v0`-only tooling on Agave 4.5.x).
+2. **Transaction v1 Compute & Cost Profiler + Pre-Flight Simulator**
+   - Uses `maxSupportedTransactionVersion: 1` (solving `-32015 Transaction version (1) is not supported` on Agave 4.5.x).
    - Breaks down `computeUnitsConsumed`, Agave `costUnits`, base vs priority fee split, effective `microLamports/CU`, Address Lookup Tables, top-level + inner CPI counts, SOL/SPL balance mutations, and color-coded program logs.
+   - Includes a live **`simulateTransaction` Pre-Flight Simulator** (`sigVerify: false, replaceRecentBlockhash: true`) with 1-click re-simulation of live Mainnet transactions.
 
-3. **Multi-RPC Latency, CORS & Slot-Drift Benchmark**
+3. **Solana DEX Route & All-In Execution Cost Lab (Jupiter v1 vs Raydium v1)**
+   - Compares real-time swap quotes across **Jupiter Swap API v1**, **Raydium Trade API v1**, and **Jupiter Price v3** (`SOL/USDC`, `USDC/SOL`, `SOL/JUP`, `SOL/BONK`).
+   - Displays winner, bps spread advantage, AMM hop route plan, API latency, and all-in USD on-chain fee calibrated from the live Priority Fee Radar.
+
+4. **Multi-RPC Latency, CORS & Slot-Drift Benchmark**
    - Runs parallel multi-round `getSlot` + `getLatestBlockhash` + `getVersion` probes.
-   - Reports P50 / P95 latency, confirmed slot drift relative to cluster leader, and HTTP/CORS failures.
-   - Exports results directly to Markdown tables.
+   - Reports P50 / P95 latency, confirmed slot drift relative to cluster leader, and HTTP/CORS failures, with 1-click local Lantern (`127.0.0.1:8899`) preset and Markdown export.
 
-4. **Token-2022 Mint Inspector & Wallet Rent/Delegation Guard**
+5. **Token-2022 Mint Inspector & Wallet Rent/Delegation Guard**
    - Inspects SPL Token and **Token-2022** mints for active `mintAuthority`, `freezeAuthority`, `permanentDelegate`, `transferFeeConfig`, and `defaultAccountState`.
    - Audits wallet SPL + Token-2022 accounts for active spend delegates, foreign close authorities, and empty ATAs locking reclaimable SOL rent (`spl-token gc`).
 

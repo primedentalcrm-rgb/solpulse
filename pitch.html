@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolPulse v2.0 — Build Station: Winter Challenge Pitch Deck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg:#080c10; --card:#0e141b; --card2:#131b24; --border:#1e2a38; --text:#e6edf5; --muted:#8b9bb0; --accent:#14f195; --cyan:#38bdf8; --warn:#f59e0b; --danger:#f43f5e; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:radial-gradient(circle at 18% 10%, #102431 0%, var(--bg) 52%); color:var(--text); font-family:'Inter',sans-serif; min-height:100vh; display:flex; flex-direction:column; }
+    .mono { font-family:'JetBrains Mono',monospace; }
+    .accent { color:var(--accent); } .cyan { color:var(--cyan); } .warn { color:var(--warn); } .muted { color:var(--muted); }
+    .deck { flex:1; display:flex; align-items:center; justify-content:center; padding:32px; }
+    .slide { display:none; width:100%; max-width:1120px; min-height:580px; background:var(--card); border:1px solid var(--border); border-radius:16px; padding:48px 54px; flex-direction:column; justify-content:space-between; box-shadow:0 24px 70px rgba(0,0,0,0.5); }
+    .slide.active { display:flex; }
+    .kicker { font-size:0.78rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--cyan); font-weight:700; margin-bottom:10px; }
+    h1, h2 { font-family:'Space Grotesk',sans-serif; margin:0 0 14px; letter-spacing:-0.02em; }
+    h1 { font-size:3rem; line-height:1.08; }
+    h2 { font-size:2.1rem; line-height:1.15; }
+    p.lead { font-size:1.12rem; line-height:1.55; color:#c8d6e5; max-width:820px; margin:0 0 24px; }
+    .grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-top:10px; }
+    .grid-2 { display:grid; grid-template-columns:repeat(2,1fr); gap:18px; margin-top:10px; }
+    .box { background:var(--card2); border:1px solid var(--border); border-radius:12px; padding:20px 22px; }
+    .box h3 { margin:0 0 8px; font-size:1.02rem; }
+    .box p { margin:0; font-size:0.92rem; line-height:1.5; color:var(--muted); }
+    .stat { font-size:1.9rem; font-weight:700; margin-bottom:4px; }
+    .slide-foot { display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border); padding-top:16px; margin-top:24px; font-size:0.84rem; color:var(--muted); }
+    .controls { display:flex; justify-content:center; align-items:center; gap:14px; padding:16px 24px 26px; }
+    .btn { background:var(--card2); border:1px solid var(--border); color:var(--text); padding:9px 18px; border-radius:8px; font-weight:600; cursor:pointer; text-decoration:none; font-size:0.88rem; }
+    .btn:hover { border-color:var(--accent); color:var(--accent); }
+    .btn-primary { background:var(--accent); color:#06130e; border-color:var(--accent); }
+    .btn-primary:hover { background:#33f5a5; color:#06130e; }
+    ul.clean { margin:0; padding-left:20px; line-height:1.75; color:#cbd7e6; font-size:0.98rem; }
+    @media (max-width:860px) { .grid-3,.grid-2 { grid-template-columns:1fr; } .slide { padding:28px; } h1 { font-size:2rem; } }
+  </style>
+</head>
+<body>
+  <div class="deck">
+    <!-- SLIDE 1 -->
+    <section class="slide active">
+      <div>
+        <div class="kicker mono">Build Station: Winter Challenge · Developer Tooling &amp; Open Track</div>
+        <h1>SolPulse <span class="accent">v2.0</span></h1>
+        <p class="lead">Zero-dependency Solana Agave 4.5 developer workbench &amp; Node CLI: v1 Transaction Compute/Cost Profiler, Pre-Flight Simulator, Multi-RPC Latency Lab, Jupiter vs Raydium DEX Route Bench, and Token-2022 Security Guard.</p>
+        <div class="grid-3">
+          <div class="box"><div class="stat accent mono">0 deps</div><p>Pure ES Modules + Node 18+ fetch. Runs directly from GitHub Pages or terminal with zero API keys.</p></div>
+          <div class="box"><div class="stat cyan mono">Agave 4.5 v1</div><p>Native <code>maxSupportedTransactionVersion: 1</code> + <code>costUnits</code> + <code>simulateTransaction</code>.</p></div>
+          <div class="box"><div class="stat warn mono">Live Mainnet</div><p>Verified live on Mainnet-Beta, Devnet, Jupiter v1, Raydium v1 &amp; Token-2022 PYUSD.</p></div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span class="mono">Nver Matshkalyan · Solo Builder</span>
+        <span class="mono">01 / 06</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: PROBLEM -->
+    <section class="slide">
+      <div>
+        <div class="kicker mono">01 · The Problem (Observed Live on Mainnet)</div>
+        <h2>Four daily engineering traps slowing Solana builders down</h2>
+        <div class="grid-2">
+          <div class="box"><h3>1. Legacy v0 Tooling Breaks on Agave 4.5</h3><p>Live Mainnet swaps now ship Transaction Version 1. Legacy tools requesting <code>version: 0</code> fail with RPC error <code>-32015</code> and hide block-scheduler <code>costUnits</code>.</p></div>
+          <div class="box"><h3>2. Empty Priority Fee Calls Return Zero</h3><p>Calling <code>getRecentPrioritizationFees([])</code> returns <code>0</code> across 150 slots, leading builders to underprice fees and drop transactions during contention.</p></div>
+          <div class="box"><h3>3. Browser CORS &amp; Free RPC Gateways</h3><p><code>api.mainnet-beta.solana.com</code> returns <code>HTTP 403</code> on browser <code>Origin</code> headers; public gateways block <code>getTokenAccountsByOwner</code> (<code>-32602</code>).</p></div>
+          <div class="box"><h3>4. Fragmented DEX &amp; Token-2022 Safety Checks</h3><p>Developers bounce across 4 dashboards to compare Jupiter vs Raydium execution, pre-flight simulate CU, check Token-2022 Permanent Delegate risk, and find locked SOL rent.</p></div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Every module in SolPulse was born from a real Mainnet failure mode</span>
+        <span class="mono">02 / 06</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: SOLUTION -->
+    <section class="slide">
+      <div>
+        <div class="kicker mono">02 · The Solution — 5 Live Modules + Unified CLI</div>
+        <h2>One lightweight console for RPC, Compute, DEX &amp; Security</h2>
+        <div class="grid-3">
+          <div class="box"><h3>Network &amp; Fee Radar</h3><p>Live 20-window TPS chart + hot-account (Jupiter/USDC) P25/P50/P75/P95 fee tiers + copy-paste <code>ComputeBudgetProgram</code> snippet.</p></div>
+          <div class="box"><h3>Tx v1 Profiler + Simulator</h3><p>Decodes v1 swaps, <code>computeUnitsConsumed</code>, <code>costUnits</code>, CPI tree, balance diffs, and runs 1-click <code>simulateTransaction</code> pre-flight dry-runs.</p></div>
+          <div class="box"><h3>DEX Route Lab</h3><p>Real-time head-to-head quotes from <strong>Jupiter v1</strong> vs <strong>Raydium v1</strong> + bps spread advantage + all-in USD tx fee cost.</p></div>
+          <div class="box"><h3>Multi-RPC &amp; Lantern Lab</h3><p>Parallel P50/P95 latency, confirmed slot drift, CORS status, and 1-click <code>127.0.0.1:8899</code> preset for FluxRPC / Helius / local Lantern.</p></div>
+          <div class="box"><h3>Token-2022 &amp; Wallet Guard</h3><p>Flags <code>mintAuthority</code>, <code>freezeAuthority</code>, Token-2022 <code>permanentDelegate</code>, active spend delegates, and reclaimable empty-ATA rent.</p></div>
+          <div class="box"><h3>Zero-Dep Node CLI + CI</h3><p><code>node cli/solpulse.mjs [bench|fees|tx|route|audit|mint]</code> bypasses browser CORS completely; verified by automated <code>node --test</code> CI.</p></div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span class="mono">Live: primedentalcrm-rgb.github.io/solpulse</span>
+        <span class="mono">03 / 06</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: COMPETITIVE EDGE -->
+    <section class="slide">
+      <div>
+        <div class="kicker mono">03 · Comparison &amp; Architecture</div>
+        <h2>Why SolPulse stands out from heavy explorers &amp; paid suites</h2>
+        <div class="grid-2">
+          <div class="box">
+            <h3>Existing Explorers &amp; SaaS Dashboards</h3>
+            <ul class="clean">
+              <li>Require paid API keys or centralized backend proxies</li>
+              <li>Cannot benchmark your local <code>127.0.0.1:8899</code> Lantern RPC directly from the browser</li>
+              <li>Split fee estimation, DEX quote spreads, pre-flight simulation, and Token-2022 audits across separate apps</li>
+              <li>No drop-in zero-dependency CLI sharing identical logic for CI pipelines</li>
+            </ul>
+          </div>
+          <div class="box" style="border-color:rgba(20,241,149,0.45);">
+            <h3 class="accent">SolPulse v2.0 Architecture</h3>
+            <ul class="clean">
+              <li>100% static client + shared ES module <code>rpc.js</code> powering both browser UI and Node CLI</li>
+              <li>Works out of the box with zero sign-up, plus instant custom FluxRPC / Helius / Lantern switching</li>
+              <li>Explicit CORS fallback guidance when public RPC gateways block index calls</li>
+              <li>MIT open-source with automated GitHub Actions verification against live Solana Mainnet</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Built for speed, transparency, and local-first Solana workflows</span>
+        <span class="mono">04 / 06</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: MARKET & DISTRIBUTION -->
+    <section class="slide">
+      <div>
+        <div class="kicker mono">04 · Market Size &amp; Go-To-Market</div>
+        <h2>Targeting Solana’s active developer &amp; trading-bot ecosystem</h2>
+        <div class="grid-3">
+          <div class="box"><div class="stat accent mono">3,000+</div><p>Monthly active Solana open-source developers + thousands of hackathon teams building on Colosseum &amp; Superteam.</p></div>
+          <div class="box"><div class="stat cyan mono">First Users</div><p>Build Station Winter Challenge builders, local Lantern/FluxRPC testers, DeFi bot devs calibrating priority fees &amp; DEX routing.</p></div>
+          <div class="box"><div class="stat warn mono">Growth Loop</div><p>Zero-friction GitHub Pages URL + <code>npx solpulse</code> CLI in developer READMEs, CI benchmarks, and Superteam workshops.</p></div>
+        </div>
+        <div class="box" style="margin-top:18px;">
+          <h3>Next Milestones toward Demo Day &amp; Colosseum 2027</h3>
+          <p><strong>Week 5 (Dec 28):</strong> Benchmark local Lantern RPC live during the FluxRPC workshop and publish Race Update #2 data · <strong>Week 6 (Jan 5):</strong> Add Anchor IDL account decoder &amp; exploit-pattern ruleset after Security Case Studies · <strong>Demo Day (Jan 16):</strong> Publish npm package <code>solpulse</code> + browser extension quick-inspector.</p>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Organic developer adoption via open-source utility &amp; CLI workflow</span>
+        <span class="mono">05 / 06</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: FOUNDER FIT & LINKS -->
+    <section class="slide">
+      <div>
+        <div class="kicker mono">05 · Founder Fit &amp; Live Proof of Work</div>
+        <h2>Shipped live on Mainnet — ready to test right now</h2>
+        <p class="lead">Built solo by <strong>Nver Matshkalyan</strong> with a strict ship-and-measure approach: every feature is verified against live Solana Mainnet 4.5.1, automated via Node tests, and documented publicly in Build Station Race Updates.</p>
+        <div class="grid-2">
+          <div class="box">
+            <h3>Live Product &amp; Code</h3>
+            <ul class="clean mono" style="font-size:0.88rem;">
+              <li>Live App: primedentalcrm-rgb.github.io/solpulse</li>
+              <li>GitHub: github.com/primedentalcrm-rgb/solpulse</li>
+              <li>CLI: node cli/solpulse.mjs [bench|fees|tx|route|audit|mint]</li>
+              <li>Tests: npm test (unit + live Mainnet integration)</li>
+            </ul>
+          </div>
+          <div class="box">
+            <h3>Track Alignment</h3>
+            <ul class="clean">
+              <li><strong>Developer Tooling Track (Constructors' Award):</strong> Zero-dep Web + CLI profiler &amp; RPC lab</li>
+              <li><strong>Best Integration (Fastest Lap):</strong> Live Jupiter v1 + Raydium v1 + FluxRPC/Lantern integration</li>
+              <li><strong>Open Track:</strong> Complete production Mainnet utility</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span class="mono accent">Contact: machkalyannver@mail.ru · linkedin.com/in/nver-matshkalyan-3701b7455</span>
+        <span class="mono">06 / 06</span>
+      </div>
+    </section>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="prevBtn">← Prev</button>
+    <span class="mono muted" id="counter">1 / 6</span>
+    <button class="btn" id="nextBtn">Next →</button>
+    <a class="btn btn-primary" href="./index.html">Open Live Workbench ↗</a>
+  </div>
+
+  <script>
+    const slides = [...document.querySelectorAll('.slide')];
+    let idx = 0;
+    function show(n) {
+      idx = (n + slides.length) % slides.length;
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+      document.getElementById('counter').textContent = `${idx + 1} / ${slides.length}`;
+    }
+    document.getElementById('prevBtn').onclick = () => show(idx - 1);
+    document.getElementById('nextBtn').onclick = () => show(idx + 1);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') show(idx + 1);
+      if (e.key === 'ArrowLeft') show(idx - 1);
+    });
+  </script>
+</body>
+</html>
