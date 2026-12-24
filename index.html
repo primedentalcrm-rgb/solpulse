@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolPulse — Solana v1 Tx Profiler, RPC Lab & Security Guard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="pulse-dot" id="liveDot"></span>
+      <div>
+        <h1>SolPulse</h1>
+        <p class="subtitle">Solana v1 Compute/Cost Profiler · RPC Bench · Security Guard</p>
+      </div>
+    </div>
+
+    <div class="rpc-bar">
+      <label class="rpc-label" for="rpcSelect">Active RPC</label>
+      <select id="rpcSelect" class="input select-rpc">
+        <option value="https://solana-rpc.publicnode.com" selected>PublicNode Mainnet (CORS)</option>
+        <option value="https://api.devnet.solana.com">Solana Devnet (Full Token Scan)</option>
+        <option value="https://api.testnet.solana.com">Solana Testnet</option>
+        <option value="http://127.0.0.1:8899">Local Lantern / Validator (127.0.0.1:8899)</option>
+        <option value="custom">Custom RPC (FluxRPC / Helius / Triton)</option>
+      </select>
+      <input id="customRpcInput" class="input custom-rpc hidden" type="url" placeholder="https://your-fluxrpc-or-helius-endpoint..." />
+      <button id="applyRpcBtn" class="btn btn-primary btn-sm">Connect</button>
+    </div>
+
+    <div class="telemetry-strip" id="telemetryStrip">
+      <div class="tele-item"><span class="tele-k">CORE</span><span class="tele-v mono" id="teleCore">--</span></div>
+      <div class="tele-item"><span class="tele-k">EPOCH</span><span class="tele-v mono" id="teleEpoch">--</span></div>
+      <div class="tele-item"><span class="tele-k">TPS</span><span class="tele-v mono accent" id="teleTps">--</span></div>
+      <div class="tele-item"><span class="tele-k">SLOT MS</span><span class="tele-v mono" id="teleSlotMs">--</span></div>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="radar" role="tab">Network &amp; Fee Radar</button>
+    <button class="tab" data-tab="tx" role="tab">Tx v1 Compute Profiler</button>
+    <button class="tab" data-tab="bench" role="tab">RPC Latency &amp; Drift Lab</button>
+    <button class="tab" data-tab="guard" role="tab">Mint &amp; Wallet Guard</button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: NETWORK & FEE RADAR -->
+    <section class="panel active" id="tab-radar">
+      <div class="panel-head">
+        <div>
+          <h2>Mainnet TPS &amp; Priority Fee Radar</h2>
+          <p class="muted">Live <code>getRecentPerformanceSamples</code> &amp; <code>getRecentPrioritizationFees</code> percentile model.</p>
+        </div>
+        <button id="refreshRadarBtn" class="btn btn-secondary">Refresh Telemetry</button>
+      </div>
+
+      <div class="grid-4" id="feeCards">
+        <div class="card metric">
+          <span class="metric-label">Economy (P25)</span>
+          <span class="metric-val mono" id="feeEco">--</span>
+          <span class="metric-sub">microLamports / CU</span>
+        </div>
+        <div class="card metric">
+          <span class="metric-label">Standard (P50)</span>
+          <span class="metric-val mono cyan" id="feeStd">--</span>
+          <span class="metric-sub">median active slot</span>
+        </div>
+        <div class="card metric">
+          <span class="metric-label">Fast (P75)</span>
+          <span class="metric-val mono accent" id="feeFast">--</span>
+          <span class="metric-sub">recommended production</span>
+        </div>
+        <div class="card metric">
+          <span class="metric-label">Turbo (P95)</span>
+          <span class="metric-val mono warn" id="feeTurbo">--</span>
+          <span class="metric-sub">high-contention inclusion</span>
+        </div>
+      </div>
+
+      <div class="grid-2-wide">
+        <div class="card">
+          <div class="card-head">
+            <h3>Throughput History (Last 20 Windows · TPS)</h3>
+            <span class="badge mono" id="tpsBadge">--</span>
+          </div>
+          <div id="tpsChartWrap" class="chart-wrap">
+            <div class="skeleton">Fetching live Solana performance samples...</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Drop-in ComputeBudget Snippet</h3>
+            <button id="copyFeeSnippetBtn" class="btn btn-ghost btn-sm">Copy TS</button>
+          </div>
+          <p class="muted small">Auto-calibrated from recent non-zero prioritization slots (zero-fee slot share: <span id="zeroShare" class="mono">--</span>).</p>
+          <pre class="code-box mono" id="feeSnippet">// Waiting for live priority fee samples...</pre>
+          <div class="cli-hint">
+            <span class="tag">CLI</span>
+            <code class="mono">node cli/solpulse.mjs fees</code>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TX V1 COMPUTE PROFILER -->
+    <section class="panel" id="tab-tx">
+      <div class="panel-head">
+        <div>
+          <h2>Transaction v1 Compute &amp; Cost Profiler</h2>
+          <p class="muted">Supports Agave 4.x <code>maxSupportedTransactionVersion: 1</code>, <code>costUnits</code>, CPI trees, and SOL/SPL balance diffs.</p>
+        </div>
+        <div class="actions-inline">
+          <button id="fetchLiveTxBtn" class="btn btn-primary">Fetch Live Jupiter Tx</button>
+        </div>
+      </div>
+
+      <div class="card search-bar">
+        <input id="txSigInput" class="input mono" type="text" placeholder="Paste any Solana Mainnet/Devnet transaction signature..." />
+        <button id="inspectTxBtn" class="btn btn-secondary">Profile Tx</button>
+      </div>
+
+      <div id="txStatus" class="status-line hidden"></div>
+
+      <div id="txOutput" class="hidden">
+        <div class="grid-5">
+          <div class="card metric">
+            <span class="metric-label">Tx Version &amp; Status</span>
+            <span class="metric-val mono" id="txVerStatus">--</span>
+            <span class="metric-sub mono" id="txSlotMeta">--</span>
+          </div>
+          <div class="card metric">
+            <span class="metric-label">Compute Units</span>
+            <span class="metric-val mono accent" id="txCu">--</span>
+            <span class="metric-sub" id="txCuShare">--</span>
+          </div>
+          <div class="card metric">
+            <span class="metric-label">Agave Cost Units</span>
+            <span class="metric-val mono cyan" id="txCostUnits">--</span>
+            <span class="metric-sub">block scheduler weight</span>
+          </div>
+          <div class="card metric">
+            <span class="metric-label">Fee Breakdown</span>
+            <span class="metric-val mono" id="txFeeTotal">--</span>
+            <span class="metric-sub mono" id="txFeeSplit">--</span>
+          </div>
+          <div class="card metric">
+            <span class="metric-label">Effective Rate</span>
+            <span class="metric-val mono warn" id="txEffRate">--</span>
+            <span class="metric-sub">microLamports / CU</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Compute Budget Utilization (1.4M Tx Cap)</h3>
+            <span class="mono small" id="txAltBadge">ALTs: 0</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" id="cuBarFill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Instruction &amp; CPI Map</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>#</th><th>Program</th><th>Action</th><th>Inner CPIs</th></tr>
+                </thead>
+                <tbody id="txIxBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>SOL &amp; SPL Token Balance Diffs</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Account / Owner</th><th>Asset</th><th>Delta</th></tr>
+                </thead>
+                <tbody id="txDiffBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Program Execution Logs</h3>
+            <span class="badge mono" id="txLogCount">0 lines</span>
+          </div>
+          <pre class="log-box mono" id="txLogs"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: RPC LATENCY & DRIFT LAB -->
+    <section class="panel" id="tab-bench">
+      <div class="panel-head">
+        <div>
+          <h2>Multi-RPC Latency, CORS &amp; Slot-Drift Benchmark</h2>
+          <p class="muted">Compare P50/P95 latency, slot freshness, and browser CORS availability across public, FluxRPC, Helius, or local Lantern RPC.</p>
+        </div>
+        <div class="actions-inline">
+          <button id="exportBenchBtn" class="btn btn-ghost">Copy Markdown</button>
+          <button id="runBenchBtn" class="btn btn-primary">Run 4-Round Benchmark</button>
+        </div>
+      </div>
+
+      <div class="card search-bar">
+        <input id="benchCustomUrl" class="input mono" type="url" placeholder="Add custom RPC URL to benchmark (e.g. http://127.0.0.1:8899 or FluxRPC/Helius URL)..." />
+        <button id="addLanternBtn" class="btn btn-ghost btn-sm">+ Lantern Local</button>
+        <button id="addBenchRpcBtn" class="btn btn-secondary">Add Endpoint</button>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Endpoint</th>
+                <th>Cluster</th>
+                <th>Status / HTTP</th>
+                <th>P50</th>
+                <th>P95</th>
+                <th>Latency Bar</th>
+                <th>Confirmed Slot</th>
+                <th>Drift</th>
+                <th>Core Version</th>
+              </tr>
+            </thead>
+            <tbody id="benchBody">
+              <tr><td colspan="9" class="muted center">Click "Run 4-Round Benchmark" to probe live endpoints.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card insight-box">
+        <h3>Why Browser vs CLI RPC Behavior Differs</h3>
+        <p class="muted small">
+          Public Solana Mainnet RPC (<code>api.mainnet-beta.solana.com</code>) returns <strong>HTTP 403</strong> to browser requests carrying an <code>Origin</code> header, while free gateways like PublicNode block heavy index calls like <code>getTokenAccountsByOwner</code> (<code>-32602</code>). Pair a dedicated RPC (FluxRPC / Helius / local Lantern) or run <code>node cli/solpulse.mjs bench</code> from Node.js without CORS restrictions.
+        </p>
+      </div>
+    </section>
+
+    <!-- TAB 4: MINT & WALLET SECURITY GUARD -->
+    <section class="panel" id="tab-guard">
+      <div class="panel-head">
+        <div>
+          <h2>Token-2022 Mint Inspector &amp; Wallet Rent / Delegation Guard</h2>
+          <p class="muted">Read-only on-chain audit for mint/freeze authorities, Token-2022 extensions (Permanent Delegate, Transfer Fees), active approvals, and reclaimable rent.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Mint Inspector -->
+        <div class="card">
+          <div class="card-head">
+            <h3>SPL / Token-2022 Mint Risk Scanner</h3>
+            <span class="badge mono" id="mintProgBadge">Read-Only</span>
+          </div>
+          <div class="preset-row">
+            <button class="chip" data-mint="2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo">PYUSD (Token-2022)</button>
+            <button class="chip" data-mint="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC</button>
+            <button class="chip" data-mint="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN">JUP</button>
+            <button class="chip" data-mint="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">BONK</button>
+          </div>
+          <div class="inline-form">
+            <input id="mintInput" class="input mono" type="text" value="2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo" placeholder="Token Mint address..." />
+            <button id="inspectMintBtn" class="btn btn-primary btn-sm">Scan Mint</button>
+          </div>
+          <div id="mintResult" class="result-stack"></div>
+        </div>
+
+        <!-- Wallet Auditor -->
+        <div class="card">
+          <div class="card-head">
+            <h3>Wallet Approvals &amp; Reclaimable Rent</h3>
+            <button id="switchDevnetBtn" class="btn btn-ghost btn-sm">Test on Devnet</button>
+          </div>
+          <div class="preset-row">
+            <button class="chip" data-wallet="vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg" data-cluster="devnet">Sample Devnet Wallet</button>
+            <button class="chip" data-wallet="8YLPigKWUAnugarv83dyXBjwxa8hjeBvZy8mYCUZWTjv" data-cluster="mainnet">Mainnet Activity Sample</button>
+          </div>
+          <div class="inline-form">
+            <input id="walletInput" class="input mono" type="text" value="vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg" placeholder="Solana Wallet Public Key..." />
+            <button id="auditWalletBtn" class="btn btn-primary btn-sm">Audit Wallet</button>
+          </div>
+          <div id="walletResult" class="result-stack"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>SolPulse · Open-Source Solana Developer Tooling (Web + Zero-Dep Node CLI)</span>
+    <span class="mono">Built for Build Station: Winter Challenge</span>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
