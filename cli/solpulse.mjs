@@ -8,6 +8,7 @@ import {
   tx_profile,
   wallet_audit,
   mint_inspect,
+  dex_route_compare,
   shortAddr,
 } from '../rpc.js';
 
@@ -176,6 +177,21 @@ async function cmdMint(rest, flags) {
   }
 }
 
+async function cmdRoute(rest, flags) {
+  const pair = (flags.pair || 'SOL-USDC').toUpperCase();
+  const amount = Number(rest[0] || 10);
+  const res = await dex_route_compare(pair, amount, Number(flags.fee || 10715));
+  if (!res.ok) {
+    console.error('Route quote failed');
+    process.exit(1);
+  }
+  console.log(`\nSolPulse DEX Route Bench (${res.amountUi} ${res.pair.inSymbol} -> ${res.pair.outSymbol} | SOL=$${res.solUsd.toFixed(2)})`);
+  console.log(`  Jupiter v1 : ${res.jupiter.ok ? res.jupiter.outUi.toFixed(6) + ' ' + res.pair.outSymbol : 'ERR'} (${res.jupiter.latencyMs}ms | hops: ${res.jupiter.hops.join(' -> ') || '-'})`);
+  console.log(`  Raydium v1 : ${res.raydium.ok ? res.raydium.outUi.toFixed(6) + ' ' + res.pair.outSymbol : 'ERR'} (${res.raydium.latencyMs}ms | hops: ${res.raydium.hopCount})`);
+  console.log(`  Winner     : ${res.winner} (spread ${res.bpsDiff != null ? (res.bpsDiff >= 0 ? '+' : '') + res.bpsDiff + ' bps' : '-'}${res.deltaUsd != null ? ` / $${res.deltaUsd}` : ''})`);
+  console.log(`  Est. TxFee : ${res.networkFee.feeLamports} lamports ($${res.networkFee.feeUsd ?? '-'} at ${res.networkFee.priorityMicroLamports} uLam/CU)`);
+}
+
 async function main() {
   const { cmd, rest, flags } = parseArgs(process.argv.slice(2));
   if (cmd === 'bench') return cmdBench(flags);
@@ -183,12 +199,14 @@ async function main() {
   if (cmd === 'tx') return cmdTx(rest, flags);
   if (cmd === 'audit') return cmdAudit(rest, flags);
   if (cmd === 'mint') return cmdMint(rest, flags);
+  if (cmd === 'route') return cmdRoute(rest, flags);
 
-  console.log(`SolPulse CLI — Solana v1 Tx Profiler, RPC Bench & Security Auditor
+  console.log(`SolPulse CLI — Solana v1 Tx Profiler, RPC Bench, DEX Route Lab & Security Auditor
 Usage:
   node cli/solpulse.mjs bench [--rpc <URL>] [--rounds 4] [--json]
   node cli/solpulse.mjs fees  [--rpc <URL>]
   node cli/solpulse.mjs tx    [signature|latest] [--rpc <URL>]
+  node cli/solpulse.mjs route [amount] [--pair SOL-USDC|USDC-SOL|SOL-JUP|SOL-BONK]
   node cli/solpulse.mjs audit <WALLET_PUBKEY> [--rpc <URL>]
   node cli/solpulse.mjs mint  <MINT_PUBKEY> [--rpc <URL>]`);
 }
